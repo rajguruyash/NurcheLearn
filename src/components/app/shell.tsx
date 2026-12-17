@@ -111,7 +111,7 @@ export function AppShell({
             <Menu className="size-5" />
           </button>
           <div className="lg:hidden">
-            <Logo size={26} withName={false} />
+            <Logo size={32} withName={false} />
           </div>
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden text-right leading-tight sm:block">

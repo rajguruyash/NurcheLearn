@@ -21,7 +21,12 @@ export function TeacherForm({
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const input = { full_name: fd.get("full_name"), email: fd.get("email"), phone: fd.get("phone") ?? "" };
+    const input = {
+      full_name: fd.get("full_name"),
+      email: fd.get("email"),
+      phone: fd.get("phone") ?? "",
+      password: fd.get("password") ?? "",
+    };
     setErrors({});
     setFormError(null);
     start(async () => {
@@ -47,9 +52,17 @@ export function TeacherForm({
         htmlFor="email"
         error={errors.email}
         required
-        hint="The teacher signs in with a one-time code sent to this address."
+        hint="The teacher can always sign in with a one-time code sent to this address."
       >
         <input id="email" name="email" type="email" defaultValue={teacher?.email} className={controlClass} aria-invalid={!!errors.email} />
+      </Field>
+      <Field
+        label={teacher ? "New password (optional)" : "Password (optional)"}
+        htmlFor="password"
+        error={errors.password}
+        hint={teacher ? "Leave empty to keep the current password. Share a new one with the teacher yourself." : "At least 8 characters. Leave empty if they will only use emailed codes."}
+      >
+        <input id="password" name="password" type="text" autoComplete="off" className={controlClass} aria-invalid={!!errors.password} />
       </Field>
       <Field label="Phone (optional)" htmlFor="phone" error={errors.phone}>
         <input id="phone" name="phone" type="tel" defaultValue={teacher?.phone ?? ""} className={controlClass} aria-invalid={!!errors.phone} />

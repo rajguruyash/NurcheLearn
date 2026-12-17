@@ -10,9 +10,17 @@ export const otpSchema = z
   .trim()
   .regex(/^\d{6,10}$/, "Enter the numeric code from your email.");
 
+/** 72 is the most characters Supabase (bcrypt) uses. Not trimmed: spaces are allowed inside a password. */
+export const passwordSchema = z
+  .string()
+  .min(8, "Use at least 8 characters.")
+  .max(72, "Use 72 characters or fewer.");
+
 export const teacherSchema = z.object({
   full_name: trimmed("Full name", 120),
   email: emailSchema,
+  /** Optional: leave empty to keep sign-in by emailed code only (or the current password on edit). */
+  password: passwordSchema.optional().or(z.literal("")),
   phone: z
     .string()
     .trim()

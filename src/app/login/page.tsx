@@ -11,7 +11,7 @@ export default async function LoginPage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="flex flex-col justify-between bg-[#14532d] p-10 text-white max-lg:hidden">
-        <Logo size={36} withName={false} />
+        <Logo size={88} withName={false} />
         <div>
           <h2 className="max-w-md text-3xl font-semibold leading-tight tracking-tight">
             Teachers who guide, ready before the first live class.
@@ -26,7 +26,7 @@ export default async function LoginPage() {
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm">
           <div className="mb-8 lg:hidden">
-            <Logo />
+            <Logo size={56} />
           </div>
           <LoginForm />
         </div>

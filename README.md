@@ -29,7 +29,11 @@ module can be marked completed. Admins read those notes next to each teacher's p
   saved does the status change to **Completed**. The teacher can re-read their note afterwards.
 
 **Sign-in** is by **emailed one-time code**. Supabase Auth makes and checks the code; Resend delivers the email, sent by
-this app through a Supabase "Send Email" hook (or by Supabase itself over Resend SMTP). There are no passwords.
+this app through a Supabase "Send Email" hook (or by Supabase itself over Resend SMTP). **Email and password sign-in
+works too**, for admins and teachers: the login page opens on the password form, with a link to the emailed code. An
+admin sets (or resets) a teacher's password on the Add / Edit teacher form (optional, 8 to 72 characters); the first
+admin's password is the one entered in Supabase when creating the user (README step 4, option B). Teachers cannot change
+their own password yet.
 
 ## Stack
 

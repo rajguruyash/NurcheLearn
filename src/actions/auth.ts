@@ -64,6 +64,26 @@ export async function verifyOtp(emailInput: string, codeInput: string): Promise<
   return { ok: true, data: { redirectTo: homePathFor(profile.role) } };
 }
 
+/** Email and password sign-in, for admins and teachers. The same message for a wrong email and a wrong password. */
+export async function signInWithPassword(emailInput: string, password: string): Promise<ActionResult<{ redirectTo: string }>> {
+  const email = emailSchema.safeParse(emailInput);
+  if (!email.success) return { ok: false, error: email.error.issues[0].message };
+  if (!password) return { ok: false, error: "Enter your password." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email: email.data, password });
+  if (error) {
+    if (error.status === 429) return { ok: false, error: "Too many attempts. Please wait a minute and try again." };
+    return { ok: false, error: "That email and password do not match. Check them, or sign in with an emailed code." };
+  }
+  const profile = await getCurrentProfile();
+  if (!profile) {
+    await supabase.auth.signOut();
+    return { ok: false, error: "This account is not active. Please contact a Nurche admin." };
+  }
+  return { ok: true, data: { redirectTo: homePathFor(profile.role) } };
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignSchema, completionSchema, emailSchema, moduleSchema, otpSchema, resourceSchema, teacherSchema } from "../validation";
+import { assignSchema, completionSchema, emailSchema, moduleSchema, otpSchema, passwordSchema, resourceSchema, teacherSchema } from "../validation";
 
 const id = "7d7f8f0e-5c0e-4d4e-9f5c-2d0a4b0f3a11";
 
@@ -62,5 +62,18 @@ describe("teacher, email, otp, assign", () => {
     expect(assignSchema.safeParse({ teacherIds: [], moduleIds: [id] }).success).toBe(false);
     expect(assignSchema.safeParse({ teacherIds: [id], moduleIds: [] }).success).toBe(false);
     expect(assignSchema.safeParse({ teacherIds: [id], moduleIds: [id], dueDate: "2026-12-31" }).success).toBe(true);
+  });
+});
+
+describe("passwords", () => {
+  it("accepts 8 to 72 characters, spaces included, and treats an empty teacher password as 'none'", () => {
+    expect(passwordSchema.safeParse("correct horse").success).toBe(true);
+    expect(passwordSchema.safeParse("short7!").success).toBe(false);
+    expect(passwordSchema.safeParse("x".repeat(73)).success).toBe(false);
+    const base = { full_name: "A B", email: "a@b.com" };
+    expect(teacherSchema.safeParse({ ...base, password: "" }).success).toBe(true);
+    expect(teacherSchema.safeParse(base).success).toBe(true);
+    expect(teacherSchema.safeParse({ ...base, password: "12345678" }).success).toBe(true);
+    expect(teacherSchema.safeParse({ ...base, password: "1234567" }).success).toBe(false);
   });
 });

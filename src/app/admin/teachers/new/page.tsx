@@ -6,7 +6,7 @@ export const metadata = { title: "Add teacher" };
 export default function NewTeacherPage() {
   return (
     <>
-      <PageHeader title="Add a teacher" description="They will sign in with an emailed code, so use an address they can open." />
+      <PageHeader title="Add a teacher" description="They can sign in with an emailed code (use an address they can open) and, if you set one, a password." />
       <TeacherForm />
     </>
   );

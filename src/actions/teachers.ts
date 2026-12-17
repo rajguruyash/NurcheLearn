@@ -12,12 +12,13 @@ export async function createTeacher(input: unknown): Promise<ActionResult<{ id: 
   if (!(await getRoleProfile("admin"))) return DENIED;
   const parsed = teacherSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstError(parsed.error), fieldErrors: fieldErrors(parsed.error) };
-  const { full_name, email, phone } = parsed.data;
+  const { full_name, email, phone, password } = parsed.data;
 
-  // Sign-in is by emailed code, so the auth account is created already confirmed with no password.
+  // The account is created already confirmed. A password is optional: without one the teacher signs in by emailed code.
   const { data, error } = await createAdminClient().auth.admin.createUser({
     email,
     email_confirm: true,
+    ...(password ? { password } : {}),
     user_metadata: { full_name, phone: phone || null },
     app_metadata: { role: "teacher" },
   });
@@ -29,14 +30,18 @@ export async function createTeacher(input: unknown): Promise<ActionResult<{ id: 
     return { ok: false, error: "Could not create the teacher. Please try again." };
   }
   revalidatePath("/admin", "layout");
-  return { ok: true, data: { id: data.user.id }, message: `${full_name} can now sign in with an emailed code.` };
+  return {
+    ok: true,
+    data: { id: data.user.id },
+    message: `${full_name} can now sign in with ${password ? "their password or " : ""}an emailed code.`,
+  };
 }
 
 export async function updateTeacher(id: string, input: unknown): Promise<ActionResult> {
   if (!(await getRoleProfile("admin"))) return DENIED;
   const parsed = teacherSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstError(parsed.error), fieldErrors: fieldErrors(parsed.error) };
-  const { full_name, email, phone } = parsed.data;
+  const { full_name, email, phone, password } = parsed.data;
 
   const supabase = await createClient();
   const { data: existing } = await supabase.from("profiles").select("email, role").eq("id", id).maybeSingle();
@@ -50,6 +55,10 @@ export async function updateTeacher(id: string, input: unknown): Promise<ActionR
       }
       return { ok: false, error: "Could not update the email address." };
     }
+  }
+  if (password) {
+    const { error: pwError } = await createAdminClient().auth.admin.updateUserById(id, { password });
+    if (pwError) return { ok: false, error: "Could not set the password." };
   }
   const { error } = await supabase
     .from("profiles")
