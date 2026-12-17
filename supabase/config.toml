@@ -295,6 +295,13 @@ max_frequency = "5s"
 # enabled = true
 # uri = "pg-functions://<database>/<schema>/<hook_name>"
 
+# Sends the sign-in code through this app (Resend SDK) instead of Supabase's own mailer. Off locally so that Mailpit
+# catches the codes; for a hosted project add the hook in the dashboard instead (README, Setup step 3). Not tried here.
+# [auth.hook.send_email]
+# enabled = true
+# uri = "http://host.docker.internal:3000/api/auth/send-email"
+# secrets = "env(SEND_EMAIL_HOOK_SECRET)"
+
 # Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
 [auth.sms.twilio]
 enabled = false

@@ -28,12 +28,13 @@ module can be marked completed. Admins read those notes next to each teacher's p
 - Mark as completed: a form that requires a note (empty and whitespace-only are rejected). Only after the note is
   saved does the status change to **Completed**. The teacher can re-read their note afterwards.
 
-**Sign-in** is by **emailed one-time code** (Supabase Auth, sent through Resend SMTP). There are no passwords.
+**Sign-in** is by **emailed one-time code**. Supabase Auth makes and checks the code; Resend delivers the email, sent by
+this app through a Supabase "Send Email" hook (or by Supabase itself over Resend SMTP). There are no passwords.
 
 ## Stack
 
 Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · shadcn/ui · Supabase (PostgreSQL, Auth, Row Level Security) ·
-Resend (SMTP) · Zod · Lucide · Recharts · Vitest.
+Resend · Zod · Lucide · Recharts · Vitest.
 
 ## Prerequisites
 
@@ -66,11 +67,35 @@ cp .env.example .env.local
 3. **Authentication → Sign In / Providers → Email**: keep the Email provider on and **turn off "Allow new users to
    sign up"**. Accounts are created by admins only. Set the email OTP length to **6**, and a short expiry (for example
    600 seconds).
-4. **Authentication → Email Templates → Magic Link**: paste `docs/email-template-otp.html`. It must contain
+4. **Authentication → Emails → Templates → Magic Link**: paste `docs/email-template-otp.html`. It must contain
    `{{ .Token }}`, which is the code the user types. (The app calls `signInWithOtp` for existing users, which uses this
-   template.)
+   template. It matters only when Supabase sends the email itself, option B in step 3. With the Send Email hook,
+   option A, the email is written in `src/lib/send-email-hook.ts` instead.)
 
 ### 3. Resend (the email sender)
+
+Supabase Auth makes the 6-digit code, remembers it and checks it when the user types it in. Resend only delivers the
+email. Two ways to connect them; use one.
+
+**A. The app sends the email with the Resend SDK (Supabase "Send Email" hook).** This is what the code is built for.
+When someone asks for a code, Supabase calls `POST /api/auth/send-email` on your site, signed with a secret. The app
+checks the signature and emails the code with the Resend SDK (`src/app/api/auth/send-email/route.ts`). The Resend key
+lives in the app's environment, not in Supabase, and the email text is in `src/lib/send-email-hook.ts`.
+
+1. In Resend: add and verify a domain you own, then create an API key (the "Sending access" kind is enough).
+2. Deploy the app first: the hook needs a public address.
+3. In Supabase: **Authentication → Hooks → Add hook → Send Email**, type **HTTPS**, URL
+   `https://YOUR-SITE/api/auth/send-email`. Click **Generate secret** and copy it (it looks like `v1,whsec_…`) before
+   you save.
+4. In your hosting dashboard add `RESEND_API_KEY` and `SEND_EMAIL_HOOK_SECRET` (both as Secrets) and `AUTH_EMAIL_FROM`
+   (`Nurche Learn <login@yourdomain.com>`, an address on the verified domain). Then save the hook in Supabase.
+5. Ask for a code on `/login`. If it fails, read the Worker or function logs: the route says why Resend refused the
+   message (for example an unverified domain) and never logs the code, the address or the keys.
+
+With the hook on, Supabase does not use its own email templates or SMTP settings for these emails, and nobody can sign
+in if the hook is misconfigured. Switch it off (Authentication → Hooks) to fall back to option B.
+
+**B. Supabase sends it through Resend SMTP** (no hook, no extra variables).
 
 1. In Resend, add and verify a domain you own, and create an API key.
 2. In Supabase: **Authentication → Emails → SMTP Settings** → enable custom SMTP:
@@ -79,8 +104,14 @@ cp .env.example .env.local
    - Sender email = an address on the verified domain (for example `login@yourdomain.com`), name `Nurche Learn`
 3. Supabase limits auth emails per hour on custom SMTP; raise it under **Authentication → Rate Limits** if needed.
 
-Until a domain is verified, Resend only delivers to the address of your own Resend account (using its
-`onboarding@resend.dev` sender). That is enough to test with a single inbox.
+With either option, until a domain is verified Resend only delivers to the address of your own Resend account (using its
+`onboarding@resend.dev` sender, which is also the default for `AUTH_EMAIL_FROM`). That is enough to test with a single
+inbox: make that address the first admin.
+
+If you set up neither option, Supabase's built-in sender only mails addresses that belong to your own Supabase
+organization, at a very low hourly limit. That is enough to sign in once as the first admin (use the email you log in to
+Supabase with), but not to onboard teachers. It also needs the Magic Link template from step 2.4, or the email carries a
+link and no code.
 
 ### 4. Create the first admin
 
@@ -147,7 +178,8 @@ npm run seed                   # optional demo data (set SEED_ADMIN_EMAIL=admin@
 npm run dev
 ```
 
-Locally, the sign-in code email is caught by **Mailpit** at http://127.0.0.1:54324 (no Resend needed). Open it, copy the
+Locally, leave the Send Email hook off: the sign-in code email is caught by **Mailpit** at http://127.0.0.1:54324 (no
+Resend needed). Open it, copy the
 6-digit code, and paste it on the login page. `supabase db reset` rebuilds the database from the migrations;
 `supabase stop` shuts it down. `supabase/config.toml` already turns off self-signup and uses the code email template.
 
@@ -218,16 +250,21 @@ Authorization does not rely on the UI.
 
 ## Deployment
 
-The three variables are the only configuration the app reads:
+The first three variables are all the app needs to run. The other three are read only by the Send Email hook (step 3,
+option A of Setup); leave them out if Supabase sends the email itself over SMTP (option B):
 
 | Variable | Where to find it | Notes |
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API → Project URL | The app only uses it on the server. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | same page, *anon* / *publishable* key | Safe by design: Row Level Security protects the data. |
 | `SUPABASE_SERVICE_ROLE_KEY` | same page, *service_role* / *secret* key | **Server only.** Bypasses Row Level Security. Mark it Sensitive / Secret and never give it a `NEXT_PUBLIC_` prefix. |
+| `RESEND_API_KEY` | Resend → API Keys | Hook only. **Secret.** "Sending access" is enough. |
+| `SEND_EMAIL_HOOK_SECRET` | Supabase → Authentication → Hooks → Send Email → Generate secret (`v1,whsec_…`) | Hook only. **Secret.** Requests without a valid signature from this secret are refused. |
+| `AUTH_EMAIL_FROM` | your own choice | Hook only. `Nurche Learn <login@yourdomain.com>`, an address on a domain verified in Resend. Defaults to Resend's test sender `onboarding@resend.dev`, which only reaches your own Resend inbox. |
 
-If one is missing or misspelt, every page answers "Nurche Learn is not configured. Missing environment variable(s): …"
-with the names to add, instead of a bare error.
+If one of the first three is missing or misspelt, every page answers "Nurche Learn is not configured. Missing
+environment variable(s): …" with the names to add, instead of a bare error. If a hook variable is missing, only the
+sign-in email fails: the route logs which one, and the sign-in form says the code could not be sent.
 
 ### Vercel (recommended)
 
@@ -236,8 +273,8 @@ with the names to add, instead of a bare error.
    (a missing Preview value makes preview deployments show the "not configured" message).
 3. Variables apply to *new* deployments only: after adding or changing them, redeploy (Deployments → ⋯ → Redeploy).
 4. In Supabase → Authentication → URL Configuration, set the **Site URL** to your Vercel domain.
-5. Once per Supabase project: apply the migrations, turn off sign-ups, paste the email template and set up Resend SMTP
-   (steps 2 and 3 of Setup), then create the first admin (step 4, option B needs no keys).
+5. Once per Supabase project: apply the migrations, turn off sign-ups, and set up the sign-in email (steps 2 and 3 of
+   Setup), then create the first admin (step 4, option B needs no keys).
 6. Open `/login`, request a code for the admin email, and sign in. Do not run `npm run seed` in production unless you
    want the demo data there.
 
@@ -256,15 +293,17 @@ guess. Wrangler needs **Node 22.19 or newer** (Cloudflare's build image has it; 
    `npx wrangler deploy`. With the default `npm run build` no Worker bundle is created and the deploy stops with
    "The entry-point file at .open-next/worker.js was not found".
 3. Settings → **Variables and secrets** (the Worker's runtime variables, not only the build ones): add the three
-   variables above, and save `SUPABASE_SERVICE_ROLE_KEY` as a **Secret**. `keep_vars` in `wrangler.jsonc` stops every
-   deploy from deleting variables you added in the dashboard; secrets are always kept.
+   Supabase variables above, and save `SUPABASE_SERVICE_ROLE_KEY` as a **Secret**. For the Send Email hook also add
+   `RESEND_API_KEY` and `SEND_EMAIL_HOOK_SECRET` as Secrets and `AUTH_EMAIL_FROM` as text. `keep_vars` in
+   `wrangler.jsonc` stops every deploy from deleting variables you added in the dashboard; secrets are always kept.
 4. Push to `main` (or retry the build). Then finish the Supabase side as in steps 4–6 of the Vercel list above, with
-   the Site URL set to your Worker's address.
+   the Site URL set to your Worker's address and, for option A, the hook URL
+   `https://YOUR-WORKER.workers.dev/api/auth/send-email`.
 
 **Run it locally on the Workers runtime**
 
 ```bash
-cp .env.example .dev.vars   # fill in the three values; .dev.vars is git-ignored, and preview does not read .env.local
+cp .env.example .dev.vars   # fill in the values; .dev.vars is git-ignored, and preview does not read .env.local
 npm run preview             # builds the Worker and serves it at http://localhost:8787
 ```
 
@@ -278,6 +317,9 @@ Cloudflare builds from GitHub.
 - `src/proxy.ts` runs as OpenNext's *experimental* Node.js middleware. It was exercised on the Workers runtime
   (signed-out redirect, session refresh, the missing-variable message), but OpenNext does not officially maintain it.
 - The logo is resized through the `IMAGES` binding (`next/image`). Keep the binding while `next/image` is used.
+- `/api/auth/send-email` is open to the internet by design (Supabase has to reach it) and protected by the signature:
+  an unsigned, wrongly signed or stale (over five minutes old) request gets a 401 and nothing is sent. Keep
+  `SEND_EMAIL_HOOK_SECRET` secret, and rotate it (generate a new one in Supabase, update the variable) if it leaks.
 - The Workers Free plan caps CPU time per request (10 ms). If pages fail with Cloudflare error 1102 ("Worker exceeded
   resource limits"), move the Worker to the Workers Paid plan. CPU time on Cloudflare's network has not been measured.
 - `npm audit` reports 4 moderate advisories, all `terser` inside OpenNext's build tooling (source-map content leaking
@@ -288,6 +330,7 @@ Cloudflare builds from GitHub.
 ```
 supabase/migrations/   schema, integrity triggers, RLS + RPCs + progress view, save_module
 src/proxy.ts           session refresh and signed-out redirect
+src/app/api/auth/send-email/  Supabase Send Email hook: checks the signature, emails the code with Resend
 src/actions/           server actions (auth, teachers, modules, assignments, completion)
 src/lib/               supabase clients, auth guards, validation (Zod), queries, progress maths
 src/app/admin|teacher  role areas, each guarded by its layout

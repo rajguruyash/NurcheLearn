@@ -13,8 +13,9 @@ a real Resend account**, so the end-to-end script (`npm run test:e2e`) is writte
   shell, file-editing and browser tools.
 - **AI:** wrote essentially all the code, SQL, tests and documentation, ran the commands, and fixed what failed.
 - **The person who commissioned the work:** wrote the brief, decided how login works (emailed one-time code sent
-  through Resend, instead of the email-and-password login in the original brief), and is providing the Supabase and
-  Resend accounts. No line-by-line human code review has taken place in this session.
+  through Resend, instead of the email-and-password login in the original brief; later chose to have the app itself
+  send the code with the Resend SDK), and is providing the Supabase, Resend and Cloudflare accounts. No line-by-line
+  human code review has taken place in this session.
 
 ## 1. Understanding the requirements
 
@@ -27,7 +28,12 @@ not deleted.
 Two places where the AI deliberately departed from the brief, and said so:
 
 - **Login:** the brief asked for email and password; the later instruction asked for emailed one-time codes through
-  Resend, so the app uses Supabase Auth email OTP with Resend as the SMTP sender. There are no passwords.
+  Resend, so the app uses Supabase Auth email OTP. There are no passwords. Resend delivers the email in one of two
+  ways, and the code supports both: Supabase sends it over Resend SMTP, or (the owner's choice, and what the code is
+  built for) a Supabase "Send Email" hook calls the app, which verifies the signature and sends the email with the
+  Resend SDK. The AI recommended the hook over a home-made one-time-code table (the app generating, storing and
+  checking its own codes): Supabase already makes codes that work once, expire and are rate limited, and the hook
+  keeps all of that while putting the Resend key and the email text in the app.
 - **Brand colour:** the brief suggested blue; the Nurche website's theme colour is green (`#2F7D46`), so the app uses
   that.
 
@@ -84,11 +90,12 @@ create demo data and the first admin.
 
 | What | Result |
 |---|---|
-| `npm test` (Vitest, 22 tests: completion %, 0 assigned, rounding, India-time overdue rule, note / link / form validation, the proxy's signed-out redirects and missing-variable message) | 22 passed |
+| `npm test` (Vitest, 52 tests: completion %, 0 assigned, rounding, India-time overdue rule, note / link / form validation, the proxy's signed-out redirects, missing-variable message and matcher; the Send Email hook: signature checks signed by the reference Standard Webhooks library, the route with a fake Resend, nothing sensitive in the logs) | 52 passed; breaking the signature check or the email-type filter on purpose made 10 and 2 of them fail |
 | `npm run test:db` (99 checks on a throwaway PostgreSQL 18, our four migrations, a stand-in for Supabase's `auth` schema) | 99 passed after the fixes below |
 | `next build`, `tsc --noEmit`, `eslint` | clean |
-| Cloudflare: `opennextjs-cloudflare build`, then a fresh `npm ci` in a clean copy followed by `wrangler deploy --dry-run` (Wrangler 4.175, OpenNext 1.21.1) | passed; Worker bundle 7.9 MB, 1.6 MB gzipped |
+| Cloudflare: `opennextjs-cloudflare build`, then a fresh `npm ci` in a clean copy followed by `wrangler deploy --dry-run` (Wrangler 4.175, OpenNext 1.21.1) | passed; Worker bundle 7.9 MB, 1.6 MB gzipped (8.7 MB, 1.8 MB gzipped with the Resend SDK; the Free plan allows 3 MB gzipped) |
 | The built Worker run locally on Cloudflare's runtime (`npm run preview`) against a **stand-in for Supabase** (a throwaway script, not in the repo): wrong and right sign-in code, admin dashboard, "Add teacher" (a server action that calls `revalidatePath`), sign out, signed-out redirects, logo resizing, cache headers, the "not configured" message | all behaved |
+| The Send Email hook on the same local Worker, with a stand-in Supabase that calls it signed the way Supabase's documentation describes, and a stand-in Resend API that the real Resend SDK posts to: signed, unsigned, wrongly signed, 6-minute-old, wrong-type and bad-code calls and a GET; then the whole sign-in through the login page with the code read from the "email"; then Resend refusing the message (403, as for an unverified domain) | sent / refused / 401 / 400 / 405 as intended; the page showed "We could not send the code right now" on the refusal; the Worker's captured log held no code, address, API key or hook secret |
 | Browser pane: login page; shared components on a temporary page at desktop and 375 px; signed-out visits to `/admin` and `/teacher/training` redirect to `/login` | looked right / redirected |
 
 Problems found and fixed along the way:
@@ -121,7 +128,8 @@ Nothing has been signed off by a person yet. Suggested review before use (tick w
 - [ ] Read the four migrations and `db-tests/rls.test.sql` (the rules are short and are the heart of the
       security model).
 - [ ] Run `npm run test:db` and `npm test` locally.
-- [ ] Create the Supabase project, configure Resend SMTP, run `npm run test:e2e`, then click through the demo script.
+- [ ] Create the Supabase project, set up the sign-in email (the Send Email hook or Resend SMTP, README step 3), run
+      `npm run test:e2e`, then click through the demo script.
 - [ ] Confirm the demo modules read acceptably as examples and are not mistaken for official content.
 - [ ] Check the Resend sender domain and the email template wording.
 - [ ] Deploy to Cloudflare (README → Deployment → Cloudflare Workers) and sign in on the real address.
@@ -136,8 +144,15 @@ Nothing has been signed off by a person yet. Suggested review before use (tick w
 - The server actions, and every authenticated page, running end to end with data; `npm run test:e2e` and
   `npm run seed` have not been run.
 - The Docker-based local setup in the README (`supabase start`), because Docker is not installed on the machine used.
-- **A real Cloudflare deployment.** The Worker was built, dry-run deployed and run locally on Cloudflare's runtime, but
-  never uploaded: there was no access to the account. Not measured: CPU time per request on Cloudflare's network (the
-  Free plan allows 10 ms). The stand-in used for the local run covers the Worker side only (cookies, server actions,
-  the proxy); it is not evidence about Supabase itself.
+- **Cloudflare, beyond the sign-in page.** The owner's Cloudflare build deployed the Worker and the sign-in page loads
+  at the workers.dev address (seen in a screenshot). Everything else was run only locally on Cloudflare's runtime
+  against stand-ins: the AI had no access to the account. Not measured: CPU time per request on Cloudflare's network
+  (the Free plan allows 10 ms). The stand-ins cover the Worker side only (cookies, server actions, the proxy, the
+  hook); they are not evidence about Supabase or Resend themselves.
+- **The Send Email hook against a real Supabase project and a real Resend account.** The payload shape, the
+  `v1,whsec_` secret format and the error format come from Supabase's documentation and were never exchanged with a real
+  project; the stand-in Supabase signs requests with the same library the route verifies with, so a shared
+  misunderstanding of the format would not show. Also untried: what Supabase and the app show the user when the hook
+  fails for real, Resend's own idempotency handling (only the header was checked), and the commented
+  `[auth.hook.send_email]` block in `supabase/config.toml` (Docker is not installed here).
 - Accessibility beyond basic semantics (no screen-reader or contrast audit), other browsers, and load.

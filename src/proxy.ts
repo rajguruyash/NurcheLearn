@@ -53,5 +53,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|brand/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // api/auth/send-email is called by Supabase Auth (signed with the hook secret), never by a signed-in browser.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|brand/|api/auth/send-email|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

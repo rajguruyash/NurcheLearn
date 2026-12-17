@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { proxy } from "../proxy";
+import { config, proxy } from "../proxy";
 
 const VARS = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"];
 
@@ -45,5 +45,22 @@ describe("proxy", () => {
     const res = await proxy(new NextRequest("http://localhost:3000/login"));
     expect(res.status).toBe(200);
     expect(res.headers.get("location")).toBeNull();
+  });
+});
+
+describe("proxy matcher", () => {
+  // The matcher is a path pattern whose body is also a valid regular expression.
+  const matches = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);
+
+  it("runs on pages and server actions", () => {
+    for (const path of ["/", "/login", "/admin", "/admin/teachers/new", "/teacher/training/abc"]) {
+      expect(matches(path), path).toBe(true);
+    }
+  });
+
+  it("skips static files and the Supabase Send Email hook, which is signed by Supabase and has no session", () => {
+    for (const path of ["/_next/static/chunks/a.js", "/brand/icon-512.png", "/favicon.ico", "/api/auth/send-email"]) {
+      expect(matches(path), path).toBe(false);
+    }
   });
 });
