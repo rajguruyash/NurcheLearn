@@ -1,7 +1,7 @@
 export type Role = "admin" | "teacher";
 export type AssignmentStatus = "pending" | "in_progress" | "completed";
 export type ModuleStatus = "active" | "archived";
-export type ResourceType = "video" | "document" | "other";
+export type ResourceType = "video" | "document" | "other" | "image";
 
 export interface Profile {
   id: string;
@@ -29,9 +29,15 @@ export interface ModuleResource {
   id: string;
   module_id: string;
   title: string;
-  url: string;
+  /** A web link, or null for an uploaded file. */
+  url: string | null;
+  storage_path: string | null;
+  mime_type: string | null;
+  size_bytes: number | null;
   resource_type: ResourceType;
   position: number;
+  /** Where to open it: the link, or a short-lived signed address for a file. Filled in on the server. */
+  href?: string | null;
 }
 
 export interface CompletionNote {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
@@ -17,6 +17,14 @@ export function TeacherForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  /** 12 random characters, no look-alikes (0/O, 1/l/I), easy to read out or paste into a message. */
+  function generatePassword() {
+    const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    if (passwordRef.current) passwordRef.current.value = Array.from(bytes, (b) => chars[b % chars.length]).join("");
+  }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -62,7 +70,10 @@ export function TeacherForm({
         error={errors.password}
         hint={teacher ? "Leave empty to keep the current password. Share a new one with the teacher yourself." : "At least 8 characters. Leave empty if they will only use emailed codes."}
       >
-        <input id="password" name="password" type="text" autoComplete="off" className={controlClass} aria-invalid={!!errors.password} />
+        <div className="flex gap-2">
+          <input id="password" name="password" ref={passwordRef} type="text" autoComplete="off" className={controlClass} aria-invalid={!!errors.password} />
+          <Button type="button" variant="outline" className="h-10 shrink-0" onClick={generatePassword}>Generate</Button>
+        </div>
       </Field>
       <Field label="Phone (optional)" htmlFor="phone" error={errors.phone}>
         <input id="phone" name="phone" type="tel" defaultValue={teacher?.phone ?? ""} className={controlClass} aria-invalid={!!errors.phone} />

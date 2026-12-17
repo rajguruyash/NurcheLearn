@@ -283,5 +283,26 @@ begin
   perform t.check('an admin can edit a teacher profile', k = 1 and (select full_name from public.profiles where id = t3) = 'Renamed');
   r := t.try(format('insert into public.profiles (id, full_name, email) values (%L, ''x'', ''x@y.z'')', gen_random_uuid()), adm);
   perform t.check('profiles cannot be inserted from the client, even by an admin', r is not null, r);
+
+  -- --------------------------------------------------------------- uploaded files on a module
+  declare mf text; fp text := 'modules/123e4567-e89b-42d3-a456-426614174000/slides.pdf';
+  begin
+    mf := t.scalar(format('select public.save_module(null, %L, %L, %L, %L::jsonb)', 'With files', 'd', 'c',
+      format('[{"title":"Slides","storage_path":%s,"mime_type":"application/pdf","size_bytes":1000,"resource_type":"document"},{"title":"Video","url":"https://youtu.be/x","resource_type":"video"}]', to_json(fp))), adm);
+    perform t.check('a module can hold an uploaded file next to a link',
+      (select count(*) from public.module_resources where module_id = mf::uuid) = 2
+      and (select count(*) from public.module_resources where module_id = mf::uuid and storage_path = fp and url is null) = 1);
+    r := t.try(format('select public.save_module(null, %L, %L, %L, %L::jsonb)', 'Bad path', 'd', 'c',
+      '[{"title":"X","storage_path":"../other/secret.pdf","resource_type":"document"}]'), adm);
+    perform t.check('a file path outside modules/<id>/ is refused', r is not null, r);
+    r := t.try(format('select public.save_module(null, %L, %L, %L, %L::jsonb)', 'Both', 'd', 'c',
+      format('[{"title":"X","url":"https://a.b","storage_path":%s,"resource_type":"document"}]', to_json(fp))), adm);
+    perform t.check('a resource cannot be both a link and a file', r is not null, r);
+    r := t.try(format('select public.save_module(null, %L, %L, %L, %L::jsonb)', 'Neither', 'd', 'c', '[{"title":"X","resource_type":"document"}]'), adm);
+    perform t.check('a resource must be a link or a file', r is not null, r);
+    r := t.try(format('select public.save_module(null, %L, %L, %L, %L::jsonb)', 'Image', 'd', 'c',
+      format('[{"title":"Pic","storage_path":%s,"resource_type":"image"}]', to_json(replace(fp, 'slides.pdf', 'pic.png')))), adm);
+    perform t.check('an image resource can be saved', r is null, r);
+  end;
 end
 $tests$;

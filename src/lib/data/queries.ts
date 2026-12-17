@@ -1,4 +1,5 @@
 import "server-only";
+import { withHrefs } from "@/lib/module-file-urls";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/progress";
 import { ASSIGNMENT_SELECT, MODULE_DETAIL_SELECT, MODULE_LIST_SELECT, normaliseAssignments as normalise } from "@/lib/data/selects";
@@ -72,7 +73,7 @@ export async function getModule(id: string): Promise<(TrainingModule & { resourc
   if (error) throw new Error(error.message);
   if (!data) return null;
   const m = data as TrainingModule & { resources: ModuleResource[] };
-  m.resources = [...(m.resources ?? [])].sort((a, b) => a.position - b.position);
+  m.resources = await withHrefs([...(m.resources ?? [])].sort((a, b) => a.position - b.position));
   return m;
 }
 

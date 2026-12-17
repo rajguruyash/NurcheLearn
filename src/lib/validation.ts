@@ -30,15 +30,30 @@ export const teacherSchema = z.object({
     .or(z.literal("")),
 });
 
-export const resourceSchema = z.object({
-  title: trimmed("Resource title", 160),
-  url: z
-    .string()
-    .trim()
-    .url("Enter a full link starting with http:// or https://.")
-    .refine((u) => /^https?:\/\//i.test(u), "Only http:// and https:// links are allowed."),
-  resource_type: z.enum(["video", "document", "other"]),
-});
+const linkUrl = z
+  .string()
+  .trim()
+  .url("Enter a full link starting with http:// or https://.")
+  .refine((u) => /^https?:\/\//i.test(u), "Only http:// and https:// links are allowed.");
+
+/** Where an uploaded file lives: only paths the upload route makes, so a form cannot point at other objects. */
+export const STORAGE_PATH = /^modules\/[0-9a-f-]{36}\/[A-Za-z0-9._-]+$/;
+
+export const resourceSchema = z
+  .object({
+    title: trimmed("Resource title", 160),
+    url: z.string().optional(),
+    storage_path: z.string().regex(STORAGE_PATH, "That file is not valid.").optional(),
+    mime_type: z.string().max(100).optional(),
+    size_bytes: z.number().int().min(0).max(10_485_760).optional(),
+    resource_type: z.enum(["video", "document", "other", "image"]),
+  })
+  .superRefine((r, ctx) => {
+    if (r.storage_path) return;
+    const link = linkUrl.safeParse(r.url ?? "");
+    if (!link.success) ctx.addIssue({ code: "custom", path: ["url"], message: link.error.issues[0].message });
+  })
+  .transform((r) => (r.storage_path ? { ...r, url: undefined } : { ...r, url: r.url!.trim() }));
 
 export const moduleSchema = z.object({
   title: trimmed("Title", 160),

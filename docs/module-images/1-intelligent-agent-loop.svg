@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" font-family="Helvetica, Arial, sans-serif">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2f7d46"/></marker></defs>
+  <rect width="1200" height="800" fill="#f6f8f7"/>
+  <text x="600" y="70" text-anchor="middle" font-size="40" font-weight="700" fill="#14532d">The intelligent agent loop</text>
+  <g fill="none" stroke="#2f7d46" stroke-width="6" marker-end="url(#a)">
+    <path d="M690 190 C 830 190 900 260 905 330"/>
+    <path d="M905 470 C 900 540 830 610 690 615"/>
+    <path d="M510 615 C 370 610 300 540 295 470"/>
+    <path d="M295 330 C 300 260 370 190 510 190"/>
+  </g>
+  <g font-size="30" font-weight="600" text-anchor="middle">
+    <rect x="510" y="140" width="180" height="100" rx="20" fill="#fff" stroke="#2f7d46" stroke-width="4"/><text x="600" y="200" fill="#14532d">Perceive</text>
+    <rect x="815" y="340" width="180" height="120" rx="20" fill="#fff" stroke="#2f7d46" stroke-width="4"/><text x="905" y="410" fill="#14532d">Reason</text>
+    <rect x="510" y="560" width="180" height="100" rx="20" fill="#fff" stroke="#2f7d46" stroke-width="4"/><text x="600" y="620" fill="#14532d">Act</text>
+    <rect x="205" y="340" width="180" height="120" rx="20" fill="#fff" stroke="#2f7d46" stroke-width="4"/><text x="295" y="410" fill="#14532d">Learn</text>
+    <circle cx="600" cy="400" r="95" fill="#2f7d46"/><text x="600" y="412" fill="#fff" font-size="36">Agent</text>
+  </g>
+  <g font-size="21" fill="#4b5563">
+    <text x="600" y="125" text-anchor="middle">takes in information</text>
+    <text x="1010" y="398">makes</text><text x="1010" y="424">decisions</text>
+    <text x="600" y="695" text-anchor="middle">affects the environment</text>
+    <text x="190" y="398" text-anchor="end">updates from</text><text x="190" y="424" text-anchor="end">experience</text>
+  </g>
+  <text x="600" y="765" text-anchor="middle" font-size="20" fill="#6b7280">Original diagram for Nurche Learn training</text>
+</svg>
