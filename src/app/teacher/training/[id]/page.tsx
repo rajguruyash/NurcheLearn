@@ -61,6 +61,14 @@ export default async function TeacherModulePage({ params }: { params: Promise<{ 
         <Prose>{m.content}</Prose>
       </article>
 
+      {m.assignment_text && (
+        <section className="mt-8 rounded-2xl border border-primary/30 bg-secondary/40 p-6 sm:p-8" aria-label="Assignment">
+          <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-primary">Assignment</h2>
+          <p className="mb-4 text-sm text-muted-foreground">Do this, then write your answers in the completion note below.</p>
+          <Prose>{m.assignment_text}</Prose>
+        </section>
+      )}
+
       <section className="mt-8" aria-label="Completion">
         {a.status === "completed" && a.note ? (
           <>

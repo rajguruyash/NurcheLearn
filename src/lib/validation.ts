@@ -59,6 +59,7 @@ export const moduleSchema = z.object({
   title: trimmed("Title", 160),
   description: trimmed("Description", 600),
   content: trimmed("Training content", 40000),
+  assignment: z.string().max(20000, "The assignment is too long (20,000 characters maximum).").optional().or(z.literal("")),
   resources: z.array(resourceSchema).max(20, "A module can have up to 20 resources."),
 });
 

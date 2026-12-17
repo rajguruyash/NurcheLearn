@@ -19,6 +19,8 @@ export interface TrainingModule {
   title: string;
   description: string;
   content: string;
+  /** Optional assignment: instructions, questions and links. Teachers answer in their completion note. */
+  assignment_text: string | null;
   status: ModuleStatus;
   is_demo: boolean;
   created_at: string;

@@ -27,6 +27,7 @@ export function ModuleForm({
     title: string;
     description: string;
     content: string;
+    assignment_text: string | null;
     resources: { title: string; url: string | null; storage_path: string | null; mime_type: string | null; size_bytes: number | null; resource_type: ResourceType }[];
   };
 }) {
@@ -100,6 +101,7 @@ export function ModuleForm({
       title: fd.get("title"),
       description: fd.get("description"),
       content: fd.get("content"),
+      assignment: fd.get("assignment") ?? "",
       // Fully empty rows are ignored; half-filled rows are validated and reported.
       resources: resources
         .filter((r) => r.file || r.title.trim() || r.url.trim())
@@ -143,6 +145,14 @@ export function ModuleForm({
           hint="Plain text works. For structure you can use ## headings, - bullet points and **bold**."
         >
           <textarea id="content" name="content" rows={16} defaultValue={module?.content} className={`${controlClass} font-mono text-[13px] leading-6`} aria-invalid={!!errors.content} />
+        </Field>
+        <Field
+          label="Assignment (optional)"
+          htmlFor="assignment"
+          error={errors.assignment}
+          hint="Instructions, questions and links for the teacher, for example: ## Questions, then a numbered list. Teachers write their answers in the completion note."
+        >
+          <textarea id="assignment" name="assignment" rows={8} defaultValue={module?.assignment_text ?? ""} className={`${controlClass} font-mono text-[13px] leading-6`} aria-invalid={!!errors.assignment} placeholder={"## Your task\n1. What is one example of an AI agent you have seen?\n2. Which of Perceive, Reason, Act or Learn is hardest for a computer? Why?\n\nRead more: [Stanford CS221](https://www.youtube.com/watch?v=yaLEGZuIIgE)"} />
         </Field>
       </div>
 

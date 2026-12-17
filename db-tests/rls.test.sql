@@ -304,5 +304,18 @@ begin
       format('[{"title":"Pic","storage_path":%s,"resource_type":"image"}]', to_json(replace(fp, 'slides.pdf', 'pic.png')))), adm);
     perform t.check('an image resource can be saved', r is null, r);
   end;
+
+  -- --------------------------------------------------------------- module assignment text
+  declare ma text;
+  begin
+    ma := t.scalar(format('select public.save_module(null, %L, %L, %L, %L::jsonb, %L)', 'With task', 'd', 'c', '[]', E'  ## Task\n1. Why?  '), adm);
+    perform t.check('a module can carry an assignment, trimmed', (select assignment_text from public.training_modules where id = ma::uuid) = E'## Task\n1. Why?');
+    ma := t.scalar(format('select public.save_module(%L, %L, %L, %L, %L::jsonb, %L)', ma, 'With task', 'd', 'c', '[]', '   '), adm);
+    perform t.check('a blank assignment is stored as none', (select assignment_text from public.training_modules where id = ma::uuid) is null);
+    r := t.try(format('select public.save_module(null, %L, %L, %L, %L::jsonb, %L)', 'Long', 'd', 'c', '[]', repeat('x', 20001)), adm);
+    perform t.check('an assignment over 20,000 characters is refused', r is not null, r);
+    r := t.try(format('select public.save_module(null, %L, %L, %L, %L::jsonb, %L)', 'T', 'd', 'c', '[]', 'x'), t2);
+    perform t.check('a teacher cannot save a module with an assignment', r is not null, r);
+  end;
 end
 $tests$;

@@ -68,6 +68,13 @@ export default async function ModuleDetailPage({ params }: { params: Promise<{ i
         <Prose>{m.content}</Prose>
       </article>
 
+      {m.assignment_text && (
+        <section className="mt-6 rounded-2xl border border-primary/30 bg-secondary/40 p-6 sm:p-8" aria-label="Assignment">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-primary">Assignment</h2>
+          <Prose>{m.assignment_text}</Prose>
+        </section>
+      )}
+
       <h2 className="mb-3 mt-8 text-lg font-semibold">Assigned to ({assignments.length})</h2>
       {assignments.length === 0 ? (
         <p className="text-sm text-muted-foreground">Not assigned to anyone yet.</p>

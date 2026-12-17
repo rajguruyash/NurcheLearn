@@ -20,6 +20,7 @@ export async function saveModule(id: string | null, input: unknown): Promise<Act
     p_description: m.description,
     p_content: m.content,
     p_resources: m.resources,
+    p_assignment: m.assignment ?? null,
   });
   if (error || !data) return { ok: false, error: dbMessage(error, "Could not save the module.") };
   revalidatePath("/admin", "layout");
