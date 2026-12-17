@@ -1,0 +1,9 @@
+<!-- Supabase Dashboard -> Authentication -> Email Templates -> "Magic Link"
+     Subject: Your Nurche Learn sign-in code
+     (signInWithOtp sends this template to existing users. The code is {{ .Token }}.) -->
+<div style="font-family:Inter,Arial,sans-serif;max-width:440px;margin:0 auto;padding:32px 24px;color:#1f2937">
+  <p style="font-size:18px;font-weight:600;color:#14532d;margin:0 0 24px">Nurche Learn</p>
+  <p style="margin:0 0 12px">Use this code to sign in:</p>
+  <p style="font-size:34px;font-weight:700;letter-spacing:8px;background:#EEF5F0;color:#14532d;border-radius:12px;padding:16px 20px;text-align:center;margin:0 0 16px">{{ .Token }}</p>
+  <p style="font-size:13px;color:#6b7280;margin:0">The code expires soon and works once. If you did not ask for it, you can ignore this email.</p>
+</div>

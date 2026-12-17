@@ -1,0 +1,262 @@
+# Nurche Learn
+
+Teacher training management for [Nurche](https://www.nurche.com). Admins create training modules, assign them to
+teachers and follow progress. Teachers study their assigned modules and must write a **completion note** before a
+module can be marked completed. Admins read those notes next to each teacher's progress.
+
+> **Demo content.** The ten seeded modules are examples written for this tool. They are not Nurche's official
+> curriculum and are labelled "Demo content" in the app.
+
+## What it does
+
+**Admin**
+- Dashboard with live numbers (teachers, modules, assignments, completed, pending, overall %), a per-teacher progress
+  chart, teachers with pending training, recently created modules and recent assignments.
+- Teachers: add, edit, activate / deactivate, search and filter, and a profile with stats, assigned modules and
+  completion notes.
+- Training modules: create, edit, view, archive / restore, delete (only when nothing is assigned). Title, description
+  and text content are required; any number of resource links (video, document, other) is optional.
+- Assignments: assign several modules to several teachers in one step, optional due date, duplicates prevented,
+  assignment list with status, search and filters, remove unfinished assignments.
+- Teacher progress: table of Assigned / Completed / Pending / Completion %, all computed in the database, with search
+  and filters. Open a teacher or an assignment to read the completion note.
+
+**Teacher**
+- Dashboard: welcome, assigned / completed / pending counts, completion %, modules still to do.
+- My training: every assigned module with status filter (All, Pending, In progress, Completed).
+- Module view: readable text content and resource links. Opening a module sets it to **In progress**.
+- Mark as completed: a form that requires a note (empty and whitespace-only are rejected). Only after the note is
+  saved does the status change to **Completed**. The teacher can re-read their note afterwards.
+
+**Sign-in** is by **emailed one-time code** (Supabase Auth, sent through Resend SMTP). There are no passwords.
+
+## Stack
+
+Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · shadcn/ui · Supabase (PostgreSQL, Auth, Row Level Security) ·
+Resend (SMTP) · Zod · Lucide · Recharts · Vitest.
+
+## Prerequisites
+
+- Node.js 20.19+ (developed on Node 26) and npm
+- A Supabase project (free tier is fine)
+- A Resend account with a verified sending domain (to email real people; see "Resend" below)
+- Optional: the Supabase CLI for `db push`
+
+## Setup
+
+### 1. Install
+
+```bash
+npm install
+cp .env.example .env.local
+```
+
+### 2. Supabase project
+
+1. Create a project at supabase.com. Copy **Project URL**, **anon / publishable key** and **service_role key**
+   (Project Settings → API) into `.env.local`. The service-role key is used only on the server and has no
+   `NEXT_PUBLIC_` prefix.
+2. Apply the migrations in `supabase/migrations/`, in order. Either:
+   ```bash
+   supabase login
+   supabase link --project-ref YOUR-PROJECT-REF
+   supabase db push
+   ```
+   or paste the four `.sql` files into the Supabase **SQL Editor** one after another.
+3. **Authentication → Sign In / Providers → Email**: keep the Email provider on and **turn off "Allow new users to
+   sign up"**. Accounts are created by admins only. Set the email OTP length to **6**, and a short expiry (for example
+   600 seconds).
+4. **Authentication → Email Templates → Magic Link**: paste `docs/email-template-otp.html`. It must contain
+   `{{ .Token }}`, which is the code the user types. (The app calls `signInWithOtp` for existing users, which uses this
+   template.)
+
+### 3. Resend (the email sender)
+
+1. In Resend, add and verify a domain you own, and create an API key.
+2. In Supabase: **Authentication → Emails → SMTP Settings** → enable custom SMTP:
+   - Host `smtp.resend.com`, port `465`
+   - Username `resend`, password = your Resend API key
+   - Sender email = an address on the verified domain (for example `login@yourdomain.com`), name `Nurche Learn`
+3. Supabase limits auth emails per hour on custom SMTP; raise it under **Authentication → Rate Limits** if needed.
+
+Until a domain is verified, Resend only delivers to the address of your own Resend account (using its
+`onboarding@resend.dev` sender). That is enough to test with a single inbox.
+
+### 4. Create the first admin
+
+Sign-in is by emailed code and accounts are created by admins only, so the very first admin has to be created outside the
+app. Pick one way.
+
+**A. With the script** (needs the three variables in a local `.env.local`):
+
+```bash
+npm run create-admin -- you@yourdomain.com "Your Name"
+```
+
+**B. Without any keys on your machine** (everything in the Supabase dashboard):
+
+1. Authentication → Users → **Add user → Create new user**: your email, tick *Auto Confirm User*, and a long random
+   password you will never use (sign-in is by code, but a weak password would still be accepted by Supabase's API).
+2. SQL Editor, run once:
+   ```sql
+   update public.profiles set role = 'admin', full_name = 'Your Name' where email = 'you@yourdomain.com';
+   ```
+
+Then sign in at `/login`: enter the email, then the 6-digit code that arrives. Add every other teacher from inside the app.
+
+### 5. Demo data (optional)
+
+```bash
+# SEED_ADMIN_EMAIL=you@yourdomain.com
+# SEED_EMAIL_BASE=you@gmail.com   -> teachers become you+ananya@gmail.com, you+rohan@gmail.com ... all land in your inbox
+npm run seed            # add --reset to wipe and recreate demo data
+```
+
+Creates 1 admin, 5 teachers, 10 demo modules and assignments in every state:
+
+| Teacher | Story |
+|---|---|
+| Ananya Rao | everything assigned is completed (4/4, 100 %), with notes |
+| Rohan Mehta | partly done (2 of 5) |
+| Meera Iyer | 1 of 3 done, one assignment overdue |
+| Kabir Shah | nothing completed yet (one in progress) |
+| Sana Qureshi | brand new, nothing assigned (shows 0 %, no error) |
+
+Without `SEED_EMAIL_BASE`, teachers get `@nurche-demo.example` addresses that cannot receive mail; you can still view
+their data as admin, but to sign in as a teacher use real inboxes.
+
+### 6. Run
+
+```bash
+npm run dev          # http://localhost:3000
+npm run build && npm start
+```
+
+## Local development without a hosted project
+
+If you do not want to use a hosted Supabase project yet, run the whole stack locally with the Supabase CLI. This needs
+**Docker** (Docker Desktop, OrbStack or Colima) and the [Supabase CLI](https://supabase.com/docs/guides/cli).
+
+```bash
+supabase start                 # Postgres, Auth, REST API and Mailpit; applies supabase/migrations
+supabase status -o env         # shows API_URL, the anon/publishable key and the service-role/secret key
+cp .env.example .env.local     # then paste the three values into it
+npm run create-admin -- admin@example.test "Local Admin"
+npm run seed                   # optional demo data (set SEED_ADMIN_EMAIL=admin@example.test first)
+npm run dev
+```
+
+Locally, the sign-in code email is caught by **Mailpit** at http://127.0.0.1:54324 (no Resend needed). Open it, copy the
+6-digit code, and paste it on the login page. `supabase db reset` rebuilds the database from the migrations;
+`supabase stop` shuts it down. `supabase/config.toml` already turns off self-signup and uses the code email template.
+
+## Tests
+
+```bash
+npm test             # 22 unit tests: completion %, India-time overdue rule, validation, sign-in redirects, missing-variable message
+npm run test:db      # 99 database checks on a throwaway local PostgreSQL (no Docker, no Supabase needed)
+npm run test:e2e     # database + auth + RLS checks against your real Supabase project
+npm run typecheck && npm run lint
+```
+
+- `test:db` starts a temporary PostgreSQL server (needs `initdb`, `pg_ctl` and `psql` on your PATH, for example
+  `brew install postgresql@17`), applies every migration and runs `db-tests/rls.test.sql`: signed-out access,
+  teacher isolation, role escalation, the completion-note rules (empty, whitespace-only, Unicode whitespace, too long,
+  someone else's assignment, double completion), duplicate prevention, deactivation, cascades and the progress maths.
+  Supabase's own `auth` schema is replaced by a tiny stand-in (`db-tests/00_supabase_stub.sql`), so it checks
+  *our* SQL, not Supabase Auth.
+- `test:e2e` creates throwaway users and data in a real project, signs in with real one-time codes, walks the main
+  workflow and the same security rules through the real API, then deletes what it created. Point `.env.local` at a
+  **non-production** project.
+
+## How the rules are enforced
+
+Authorization does not rely on the UI.
+
+- **Row Level Security** on every table. Teachers read only their own assignments and notes, and only modules assigned
+  to them. Admins manage everything. Nobody but an admin can write modules, assignments or profiles; teachers have no
+  update policy on profiles, so they cannot change their role.
+- **Completion is one database transaction**: `complete_assignment()` validates the note (trimmed, 1 to 5000
+  characters), checks the assignment belongs to the caller, stores the note and sets Completed, all together. A trigger
+  additionally refuses any status change to Completed without a note, from any client, and completed assignments and
+  notes are immutable.
+- `start_assignment()` moves Pending to In progress when a teacher opens a module.
+- A unique `(teacher_id, module_id)` constraint prevents duplicate assignments. Triggers refuse assigning archived
+  modules or assigning to inactive teachers or admins.
+- Roles come from `app_metadata`, which only the service role can set, so a self-signup can never become an admin.
+- Server actions re-check the role (`assertRole`) and validate with Zod. Admin pages and layouts call `requireRole`.
+  `proxy.ts` refreshes the session and redirects signed-out visitors.
+- The service-role client lives in a `server-only` module and is used only after an admin check, to create or edit
+  auth users.
+- The login form answers identically whether or not an email is registered, and deactivated users get no code.
+
+## Assumptions
+
+- **Branding.** The brief suggested blue; nurche.com uses green (`#2F7D46`, theme colour in its HTML), so the app uses
+  Nurche's green, with its public app icon as the logo.
+- **One assignment per teacher and module, ever.** The unique constraint is on the pair; archived modules cannot be
+  assigned. A completed assignment is a permanent record and is never removed or reopened.
+- **"Pending" means not completed yet** (it includes "In progress"). The dashboard and the progress table use this;
+  the teacher's status filter keeps Pending and In progress separate.
+- **Completion % = completed / assigned × 100**, rounded, 0 % when nothing is assigned. It is computed in the
+  `teacher_progress` view; the same formula is unit-tested in `src/lib/progress.ts`.
+- **Deleting a module** is allowed only when it has no assignments; otherwise archive it. Archiving keeps existing
+  assignments readable by the teachers who already have them.
+- **Deactivating a teacher** blocks sign-in, hides their data from them and prevents new assignments; their records
+  stay for the admin.
+- **Training content is plain text with optional light Markdown** (headings, lists, bold, links). Raw HTML is never
+  rendered.
+- **Teacher emails** are changed by admins only; the auth email and the profile are updated together.
+- Dates are shown in India time, and a due date becomes overdue at midnight India time (Asia/Kolkata), in the database
+  view and in the app alike.
+- **Scale.** Lists are not paginated. Supabase caps one API response at 1,000 rows, which is far more than one training
+  team produces; the dashboard counts are asked of the database directly, so they stay exact regardless.
+- **Admins** are created with `npm run create-admin` (there is no screen for adding admins); teachers are added in the app.
+- **Optional extras.** Due dates and overdue flags are included. The "ready to teach" status was left out on purpose
+  to keep the core workflow stable.
+
+## Deployment
+
+The three variables are the only configuration the app reads:
+
+| Variable | Where to find it | Notes |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API → Project URL | The app only uses it on the server. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | same page, *anon* / *publishable* key | Safe by design: Row Level Security protects the data. |
+| `SUPABASE_SERVICE_ROLE_KEY` | same page, *service_role* / *secret* key | **Server only.** Bypasses Row Level Security. Mark it Sensitive / Secret and never give it a `NEXT_PUBLIC_` prefix. |
+
+If one is missing or misspelt, every page answers "Nurche Learn is not configured. Missing environment variable(s): …"
+with the names to add, instead of a bare error.
+
+### Vercel (recommended)
+
+1. Push the repo to GitHub and import it in Vercel (the Next.js preset is detected), or run `npx vercel` in the folder.
+2. Project → Settings → **Environment Variables**: add the three variables above for **Production** and **Preview**
+   (a missing Preview value makes preview deployments show the "not configured" message).
+3. Variables apply to *new* deployments only: after adding or changing them, redeploy (Deployments → ⋯ → Redeploy).
+4. In Supabase → Authentication → URL Configuration, set the **Site URL** to your Vercel domain.
+5. Once per Supabase project: apply the migrations, turn off sign-ups, paste the email template and set up Resend SMTP
+   (steps 2 and 3 of Setup), then create the first admin (step 4, option B needs no keys).
+6. Open `/login`, request a code for the admin email, and sign in. Do not run `npm run seed` in production unless you
+   want the demo data there.
+
+### Cloudflare
+
+Next.js on Cloudflare Workers needs an adapter (OpenNext for Cloudflare, or vinext), and this app's `proxy.ts`,
+server actions and `server-only` modules would need to be confirmed under it. **That is not set up or tested here.**
+If you choose Cloudflare, put the same three variables in the Worker's Settings → Variables and Secrets (store the
+service-role key as a Secret), and expect some adapter work first. Vercel runs the app as it is.
+
+## Project layout
+
+```
+supabase/migrations/   schema, integrity triggers, RLS + RPCs + progress view, save_module
+src/proxy.ts           session refresh and signed-out redirect
+src/actions/           server actions (auth, teachers, modules, assignments, completion)
+src/lib/               supabase clients, auth guards, validation (Zod), queries, progress maths
+src/app/admin|teacher  role areas, each guarded by its layout
+src/components/        app shell, shared UI, shadcn/ui primitives
+scripts/               create-admin, seed, e2e (real project), db-test (throwaway local Postgres)
+db-tests/              SQL security and workflow tests, with a stand-in for Supabase's auth schema
+docs/                  Supabase email template
+```
