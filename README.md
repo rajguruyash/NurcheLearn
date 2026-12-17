@@ -130,6 +130,7 @@ their data as admin, but to sign in as a teacher use real inboxes.
 ```bash
 npm run dev          # http://localhost:3000
 npm run build && npm start
+npm run preview      # the same app on the Cloudflare Workers runtime, http://localhost:8787 (see Deployment → Cloudflare)
 ```
 
 ## Local development without a hosted project
@@ -240,12 +241,47 @@ with the names to add, instead of a bare error.
 6. Open `/login`, request a code for the admin email, and sign in. Do not run `npm run seed` in production unless you
    want the demo data there.
 
-### Cloudflare
+### Cloudflare Workers
 
-Next.js on Cloudflare Workers needs an adapter (OpenNext for Cloudflare, or vinext), and this app's `proxy.ts`,
-server actions and `server-only` modules would need to be confirmed under it. **That is not set up or tested here.**
-If you choose Cloudflare, put the same three variables in the Worker's Settings → Variables and Secrets (store the
-service-role key as a Secret), and expect some adapter work first. Vercel runs the app as it is.
+The app runs on Cloudflare Workers through the [OpenNext for Cloudflare](https://opennext.js.org/cloudflare) adapter.
+`wrangler.jsonc`, `open-next.config.ts` and `public/_headers` are in the repo, so Cloudflare's build has nothing to
+guess. Wrangler needs **Node 22.19 or newer** (Cloudflare's build image has it; check `node -v` on your own machine).
+
+**Connect the repository (Workers Builds)**
+
+1. Workers & Pages → Create → Import a repository. The Worker must be called **`nurchelearn`**: that is the `name` in
+   `wrangler.jsonc`, repeated in its `WORKER_SELF_REFERENCE` binding. If you use another name, change both places.
+   (A mismatch gives "Service binding 'WORKER_SELF_REFERENCE' references Worker … which was not found".)
+2. Settings → Build: set **Build command** to `npx opennextjs-cloudflare build` and keep **Deploy command**
+   `npx wrangler deploy`. With the default `npm run build` no Worker bundle is created and the deploy stops with
+   "The entry-point file at .open-next/worker.js was not found".
+3. Settings → **Variables and secrets** (the Worker's runtime variables, not only the build ones): add the three
+   variables above, and save `SUPABASE_SERVICE_ROLE_KEY` as a **Secret**. `keep_vars` in `wrangler.jsonc` stops every
+   deploy from deleting variables you added in the dashboard; secrets are always kept.
+4. Push to `main` (or retry the build). Then finish the Supabase side as in steps 4–6 of the Vercel list above, with
+   the Site URL set to your Worker's address.
+
+**Run it locally on the Workers runtime**
+
+```bash
+cp .env.example .dev.vars   # fill in the three values; .dev.vars is git-ignored, and preview does not read .env.local
+npm run preview             # builds the Worker and serves it at http://localhost:8787
+```
+
+`npm run deploy` builds and deploys from your own machine instead (after `npx wrangler login`); it is not needed when
+Cloudflare builds from GitHub.
+
+**Good to know**
+
+- No incremental or tag cache is configured (`open-next.config.ts`): every page depends on the signed-in user and is
+  rendered per request. Set a cache up (see OpenNext's caching docs) before adding static or revalidated pages.
+- `src/proxy.ts` runs as OpenNext's *experimental* Node.js middleware. It was exercised on the Workers runtime
+  (signed-out redirect, session refresh, the missing-variable message), but OpenNext does not officially maintain it.
+- The logo is resized through the `IMAGES` binding (`next/image`). Keep the binding while `next/image` is used.
+- The Workers Free plan caps CPU time per request (10 ms). If pages fail with Cloudflare error 1102 ("Worker exceeded
+  resource limits"), move the Worker to the Workers Paid plan. CPU time on Cloudflare's network has not been measured.
+- `npm audit` reports 4 moderate advisories, all `terser` inside OpenNext's build tooling (source-map content leaking
+  into what the build emits). Do not run `npm audit fix --force`: it would downgrade the adapter to 0.2.1.
 
 ## Project layout
 
@@ -259,4 +295,6 @@ src/components/        app shell, shared UI, shadcn/ui primitives
 scripts/               create-admin, seed, e2e (real project), db-test (throwaway local Postgres)
 db-tests/              SQL security and workflow tests, with a stand-in for Supabase's auth schema
 docs/                  Supabase email template
+wrangler.jsonc         Cloudflare Worker settings (name, bindings, keep_vars)
+open-next.config.ts    OpenNext (Cloudflare adapter) settings
 ```

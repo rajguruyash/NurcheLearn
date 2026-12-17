@@ -87,6 +87,8 @@ create demo data and the first admin.
 | `npm test` (Vitest, 22 tests: completion %, 0 assigned, rounding, India-time overdue rule, note / link / form validation, the proxy's signed-out redirects and missing-variable message) | 22 passed |
 | `npm run test:db` (99 checks on a throwaway PostgreSQL 18, our four migrations, a stand-in for Supabase's `auth` schema) | 99 passed after the fixes below |
 | `next build`, `tsc --noEmit`, `eslint` | clean |
+| Cloudflare: `opennextjs-cloudflare build`, then a fresh `npm ci` in a clean copy followed by `wrangler deploy --dry-run` (Wrangler 4.175, OpenNext 1.21.1) | passed; Worker bundle 7.9 MB, 1.6 MB gzipped |
+| The built Worker run locally on Cloudflare's runtime (`npm run preview`) against a **stand-in for Supabase** (a throwaway script, not in the repo): wrong and right sign-in code, admin dashboard, "Add teacher" (a server action that calls `revalidatePath`), sign out, signed-out redirects, logo resizing, cache headers, the "not configured" message | all behaved |
 | Browser pane: login page; shared components on a temporary page at desktop and 375 px; signed-out visits to `/admin` and `/teacher/training` redirect to `/login` | looked right / redirected |
 
 Problems found and fixed along the way:
@@ -105,6 +107,12 @@ Problems found and fixed along the way:
   into the DOM from the Markdown renderer; and a **silent failure** in the sign-in step, where a failed account lookup
   (wrong project URL, bad key, database down) was reported to the user as "a code is on its way" (it now reports that
   the code could not be sent, and logs the cause on the server).
+- **The first Cloudflare deploy failed** (the build was fine, the upload was refused). With no Cloudflare config in the
+  repo, Wrangler generated one on the build machine and named the `WORKER_SELF_REFERENCE` binding after `package.json`
+  (`nurche-learn`), while the Worker in the dashboard is `nurchelearn`. The repo now carries its own `wrangler.jsonc`
+  with matching names, plus `keep_vars` (without it a deploy deletes plain-text variables added in the dashboard). The
+  dashboard's Build command also has to become `npx opennextjs-cloudflare build`: with the default `npm run build` no
+  Worker bundle exists (reproduced locally: "The entry-point file at .open-next/worker.js was not found").
 
 ## 7. Human review and validation
 
@@ -116,6 +124,7 @@ Nothing has been signed off by a person yet. Suggested review before use (tick w
 - [ ] Create the Supabase project, configure Resend SMTP, run `npm run test:e2e`, then click through the demo script.
 - [ ] Confirm the demo modules read acceptably as examples and are not mistaken for official content.
 - [ ] Check the Resend sender domain and the email template wording.
+- [ ] Deploy to Cloudflare (README → Deployment → Cloudflare Workers) and sign in on the real address.
 
 ## What is not verified yet
 
@@ -127,4 +136,8 @@ Nothing has been signed off by a person yet. Suggested review before use (tick w
 - The server actions, and every authenticated page, running end to end with data; `npm run test:e2e` and
   `npm run seed` have not been run.
 - The Docker-based local setup in the README (`supabase start`), because Docker is not installed on the machine used.
-- Deployment, accessibility beyond basic semantics (no screen-reader or contrast audit), other browsers, and load.
+- **A real Cloudflare deployment.** The Worker was built, dry-run deployed and run locally on Cloudflare's runtime, but
+  never uploaded: there was no access to the account. Not measured: CPU time per request on Cloudflare's network (the
+  Free plan allows 10 ms). The stand-in used for the local run covers the Worker side only (cookies, server actions,
+  the proxy); it is not evidence about Supabase itself.
+- Accessibility beyond basic semantics (no screen-reader or contrast audit), other browsers, and load.

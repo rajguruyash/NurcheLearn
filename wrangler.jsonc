@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+
+  // Must be exactly the Worker's name in the Cloudflare dashboard (Workers & Pages).
+  // The self-reference binding below must repeat the same name.
+  "name": "nurchelearn",
+
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+
+  "services": [
+    {
+      // OpenNext calls the Worker through this binding. "service" must equal "name" above.
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "nurchelearn"
+    }
+  ],
+
+  // Used by next/image (the logo) for resizing.
+  "images": {
+    "binding": "IMAGES"
+  },
+
+  // The Supabase variables are added in the dashboard (Settings > Variables and secrets).
+  // Without this, every deploy would delete the ones saved as plain text.
+  // Secrets (SUPABASE_SERVICE_ROLE_KEY should be one) are always kept.
+  "keep_vars": true,
+
+  "observability": {
+    "enabled": true
+  }
+}
